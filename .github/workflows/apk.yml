@@ -1,0 +1,113 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK & Capacitor
+        run: |
+          mkdir -p www
+          cp index.html www/
+          [ -f manifest.json ] && cp manifest.json www/ || true
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "تقويم" "com.taqwim.app" --web-dir=www
+          npx cap add android
+
+      - name: Inject App Icon and Widgets
+        run: |
+          python3 - << 'WIDGET_PY'
+          import pathlib, re
+
+          src_dir = pathlib.Path("android-widget")
+          dst_main = pathlib.Path("android/app/src/main")
+
+          for drw in (src_dir / "res/drawable").glob("*.xml"):
+              out = dst_main / "res/drawable" / drw.name
+              out.parent.mkdir(parents=True, exist_ok=True)
+              out.write_text(drw.read_text(encoding="utf-8"), encoding="utf-8")
+
+          for mip in (src_dir / "res/mipmap-anydpi-v26").glob("*.xml"):
+              out = dst_main / "res/mipmap-anydpi-v26" / mip.name
+              out.parent.mkdir(parents=True, exist_ok=True)
+              out.write_text(mip.read_text(encoding="utf-8"), encoding="utf-8")
+
+          for lay in (src_dir / "res/layout").glob("*.xml"):
+              out = dst_main / "res/layout" / lay.name
+              out.parent.mkdir(parents=True, exist_ok=True)
+              out.write_text(lay.read_text(encoding="utf-8"), encoding="utf-8")
+
+          for x in (src_dir / "res/xml").glob("*.xml"):
+              out = dst_main / "res/xml" / x.name
+              out.parent.mkdir(parents=True, exist_ok=True)
+              out.write_text(x.read_text(encoding="utf-8"), encoding="utf-8")
+
+          for kt in (src_dir / "java/com/taqwim/app").glob("*.kt"):
+              out = dst_main / "java/com/taqwim/app" / kt.name
+              out.parent.mkdir(parents=True, exist_ok=True)
+              out.write_text(kt.read_text(encoding="utf-8"), encoding="utf-8")
+
+          strings_path = dst_main / "res/values/strings.xml"
+          if strings_path.exists():
+              s_txt = strings_path.read_text(encoding="utf-8")
+              s_txt = re.sub(r'<string name="app_name">.*?</string>', '<string name="app_name">تقويم</string>', s_txt)
+              s_txt = re.sub(r'<string name="title_activity_main">.*?</string>', '<string name="title_activity_main">تقويم</string>', s_txt)
+              strings_path.write_text(s_txt, encoding="utf-8")
+
+          manifest_path = dst_main / "AndroidManifest.xml"
+          if manifest_path.exists():
+              m_txt = manifest_path.read_text(encoding="utf-8")
+              receivers = '''
+        <receiver android:name=".MonthGregorian2x2WidgetProvider" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_month_2x2_info" />
+        </receiver>
+        <receiver android:name=".MonthGregorian2x4WidgetProvider" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_month_2x4_info" />
+        </receiver>
+        <receiver android:name=".PrayerRemaining2x2WidgetProvider" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_prayer_rem_2x2_info" />
+        </receiver>
+        <receiver android:name=".PrayerAll2x4WidgetProvider" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_prayer_all_2x4_info" />
+        </receiver>
+'''
+              if "MonthGregorian2x2WidgetProvider" not in m_txt and "</application>" in m_txt:
+                  m_txt = m_txt.replace("</application>", receivers + "\n    </application>", 1)
+                  manifest_path.write_text(m_txt, encoding="utf-8")
+          WIDGET_PY
+
+      # Build APK
+      - name: Sync Capacitor & Assemble Debug APK
+        run: |
+          npx cap copy android
+          cd android
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: taqwim-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
