@@ -23,7 +23,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK & Capacitor
+      - name: Build Capacitor Debug APK
         run: |
           mkdir -p www
           cp index.html www/
@@ -32,60 +32,6 @@ jobs:
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "تقويم" "com.taqwim.app" --web-dir=www
           npx cap add android
-
-      - name: Inject App Icon and Widgets (if present)
-        run: |
-          python3 - << 'WIDGET_PY'
-          import pathlib, re
-
-          src_dir = pathlib.Path("android-widget")
-          dst_main = pathlib.Path("android/app/src/main")
-
-          if src_dir.exists():
-              for folder in ["res/drawable", "res/mipmap-anydpi-v26", "res/layout", "res/xml", "java/com/taqwim/app"]:
-                  sub = src_dir / folder
-                  if sub.exists():
-                      for f in sub.iterdir():
-                          if f.is_file():
-                              out = dst_main / folder / f.name
-                              out.parent.mkdir(parents=True, exist_ok=True)
-                              out.write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
-
-          strings_path = dst_main / "res/values/strings.xml"
-          if strings_path.exists():
-              s_txt = strings_path.read_text(encoding="utf-8")
-              s_txt = re.sub(r'<string name="app_name">.*?</string>', '<string name="app_name">تقويم</string>', s_txt)
-              s_txt = re.sub(r'<string name="title_activity_main">.*?</string>', '<string name="title_activity_main">تقويم</string>', s_txt)
-              strings_path.write_text(s_txt, encoding="utf-8")
-
-          manifest_path = dst_main / "AndroidManifest.xml"
-          if manifest_path.exists() and (src_dir / "java/com/taqwim/app/TaqwimWidgets.kt").exists():
-              m_txt = manifest_path.read_text(encoding="utf-8")
-              receivers = '''
-        <receiver android:name=".MonthGregorian2x2WidgetProvider" android:exported="true">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_month_2x2_info" />
-        </receiver>
-        <receiver android:name=".MonthGregorian2x4WidgetProvider" android:exported="true">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_month_2x4_info" />
-        </receiver>
-        <receiver android:name=".PrayerRemaining2x2WidgetProvider" android:exported="true">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_prayer_rem_2x2_info" />
-        </receiver>
-        <receiver android:name=".PrayerAll2x4WidgetProvider" android:exported="true">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_prayer_all_2x4_info" />
-        </receiver>
-'''
-              if "MonthGregorian2x2WidgetProvider" not in m_txt and "</application>" in m_txt:
-                  m_txt = m_txt.replace("</application>", receivers + "\n    </application>", 1)
-                  manifest_path.write_text(m_txt, encoding="utf-8")
-          WIDGET_PY
-
-      - name: Sync Capacitor & Assemble Debug APK
-        run: |
           npx cap copy android
           cd android
           ./gradlew assembleDebug
