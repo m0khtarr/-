@@ -1,33 +1,16 @@
-name: Build Android APK
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main, master ]
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-
       - name: Build Capacitor Debug APK
         run: |
           mkdir -p www
-          cp index.html www/
-          [ -f manifest.json ] && cp manifest.json www/ || true
+          INDEX_PATH=$(find . -maxdepth 3 -name "index.html" -not -path "./www/*" -not -path "./node_modules/*" | head -n 1)
+          if [ -z "$INDEX_PATH" ]; then
+            echo "ERROR: index.html not found in repository!"
+            ls -la
+            exit 1
+          fi
+          echo "Found index.html at: $INDEX_PATH"
+          cp "$INDEX_PATH" www/index.html
+          MANIFEST_PATH=$(find . -maxdepth 3 -name "manifest.json" -not -path "./www/*" -not -path "./node_modules/*" | head -n 1)
+          [ -n "$MANIFEST_PATH" ] && cp "$MANIFEST_PATH" www/manifest.json || true
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "تقويم" "com.taqwim.app" --web-dir=www
@@ -35,9 +18,3 @@ jobs:
           npx cap copy android
           cd android
           ./gradlew assembleDebug
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: taqwim-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
