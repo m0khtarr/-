@@ -26,15 +26,15 @@ jobs:
       - name: Build Capacitor Debug APK
         run: |
           mkdir -p www
-          INDEX_PATH=$(find . -maxdepth 3 -name "index.html" -not -path "./www/*" -not -path "./node_modules/*" | head -n 1)
+          INDEX_PATH=$(find . -maxdepth 3 -iname "index.html" -not -path "./www/*" -not -path "./node_modules/*" | head -n 1)
           if [ -z "$INDEX_PATH" ]; then
             echo "ERROR: index.html not found in repository!"
             ls -la
             exit 1
           fi
-          echo "Found index.html at: $INDEX_PATH"
+          echo "Found index file at: $INDEX_PATH"
           cp "$INDEX_PATH" www/index.html
-          MANIFEST_PATH=$(find . -maxdepth 3 -name "manifest.json" -not -path "./www/*" -not -path "./node_modules/*" | head -n 1)
+          MANIFEST_PATH=$(find . -maxdepth 3 -iname "manifest.json" -not -path "./www/*" -not -path "./node_modules/*" | head -n 1)
           [ -n "$MANIFEST_PATH" ] && cp "$MANIFEST_PATH" www/manifest.json || true
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
