@@ -1,0 +1,2601 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Calendar — تقويم</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0d1017;
+      --surface-2: #151a24;
+      --text: #f5f7fa;
+      --muted: #8e98ab;
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --today-bg: #2563eb;
+      --today-text: #ffffff;
+      --event-dot: #60a5fa;
+      --danger: #ef4444;
+      --shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      --grid-gap: 6px;
+      --cell-radius: 14px;
+    }
+
+    body.theme-slate {
+      --bg: #0b1120;
+      --surface: #111a2e;
+      --surface-2: #18233c;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(148, 163, 184, 0.18);
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.15);
+      --today-bg: #0284c7;
+      --today-text: #ffffff;
+      --event-dot: #34d399;
+      --danger: #f87171;
+      --shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    body.theme-light {
+      --bg: #f2f4f8;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: rgba(17, 24, 39, 0.13);
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --today-bg: #2563eb;
+      --today-text: #ffffff;
+      --event-dot: #0284c7;
+      --danger: #dc2626;
+      --shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Divider styles */
+    body.div-none {
+      --grid-gap: 4px;
+      --cell-radius: 10px;
+    }
+    body.div-none     .day-cell {
+      height: 58px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      padding: 4px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.14s ease, transform 0.1s ease;
+    }
+    body.div-none .prayer-card,
+    body.div-none .event-card,
+    body.div-none .settings-group,
+    body.div-none .widget-preview-box {
+      border: none;
+      box-shadow: none;
+    }
+    body.div-none .settings-row,
+    body.div-none .menu-divider {
+      border-bottom: none;
+      background: transparent;
+    }
+
+    body.div-solid {
+      --grid-gap: 6px;
+      --cell-radius: 14px;
+    }
+    body.div-solid .day-cell {
+      border: 1px solid var(--border);
+    }
+
+    body.div-dashed {
+      --grid-gap: 6px;
+      --cell-radius: 14px;
+    }
+    body.div-dashed .day-cell {
+      border: 1px dashed var(--border);
+    }
+    body.div-dashed .settings-row {
+      border-bottom-style: dashed;
+    }
+
+    body.div-pill {
+      --grid-gap: 6px;
+      --cell-radius: 999px;
+    }
+    body.div-pill .day-cell {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html[dir="rtl"] .top-actions {
+      flex-direction: row-reverse;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: clip;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Kufi Arabic", sans-serif;
+      padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+        .app {
+      width: 100%;
+      max-width: 100%;
+      min-height: 100dvh;
+      margin: 0;
+      padding: max(14px, env(safe-area-inset-top, 0px)) 10px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Header */
+    .header-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 4px;
+      position: relative;
+    }
+
+    .title-block {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .main-title {
+      margin: 0;
+      font-size: 1.95rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sub-title {
+      margin: 4px 0 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1.4rem;
+      font-weight: 400;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .icon-btn:active {
+      background: var(--surface-2);
+      transform: scale(0.95);
+    }
+
+    .three-dots {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3.5px;
+    }
+
+    .three-dots span {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: currentColor;
+      display: block;
+    }
+
+    /* Dropdown Menu */
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      inset-inline-end: 0;
+      min-width: 215px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 6px;
+      box-shadow: var(--shadow);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 60;
+    }
+
+    .dropdown-menu.open {
+      display: flex;
+    }
+
+    .dropdown-item {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      padding: 11px 12px;
+      border-radius: 11px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: start;
+    }
+
+    .dropdown-item:hover,
+    .dropdown-item:active {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    body.theme-light .dropdown-item:hover,
+    body.theme-light .dropdown-item:active {
+      background: rgba(0, 0, 0, 0.05);
+    }
+
+    .menu-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 8px;
+    }
+
+    /* Prayer Strip / Card */
+    .prayer-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 11px 14px;
+    }
+
+    .prayer-next-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .prayer-next-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .prayer-next-name {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .prayer-countdown {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+    }
+
+    .prayer-all-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .prayer-slot {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 4px;
+      text-align: center;
+    }
+
+    .prayer-slot.active-next {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .prayer-slot-name {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .prayer-slot-time {
+      font-size: 0.74rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+    }
+
+    /* Balanced Month / Week / Day Grid */
+    .weekdays-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: var(--grid-gap);
+      margin-bottom: 6px;
+      text-align: center;
+    }
+
+    .weekday-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      padding: 2px 0;
+    }
+
+        .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      column-gap: var(--grid-gap);
+      row-gap: 18px;
+      padding-top: 6px;
+      padding-bottom: 10px;
+    }
+
+    .day-cell {
+      height: 54px;
+      border-radius: var(--cell-radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 4px 3px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+
+    .day-cell:active {
+      transform: scale(0.96);
+    }
+
+    .day-cell.out-month {
+      opacity: 0.55;
+    }
+
+    .day-cell.selected:not(.is-today) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+        .day-cell.is-today {
+      background: #2563eb;
+      border-radius: 14px;
+      opacity: 1;
+    }
+
+    .day-cell.is-today     .primary-day {
+      font-size: 1.18rem;
+      font-weight: 700;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .day-cell.is-today     .secondary-day {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--muted);
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .primary-day {
+      font-size: 1rem;
+      font-weight: 700;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .secondary-day {
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--muted);
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .today-pill {
+      font-size: 0.52rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--today-text);
+      background: rgba(255, 255, 255, 0.22);
+      padding: 1px 5px;
+      border-radius: 999px;
+      line-height: 1.15;
+    }
+
+    .event-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--event-dot);
+    }
+
+    .day-cell.is-today .event-dot {
+      background: #ffffff;
+    }
+
+    /* Year View — Wide spacious layout */
+    .year-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 26px 16px;
+      width: 100%;
+      padding: 4px 2px 14px;
+    }
+
+    .mini-month {
+      cursor: pointer;
+      padding: 0;
+      border-radius: 0;
+      background: transparent;
+      border: none;
+      min-width: 0;
+      transition: opacity 0.14s ease;
+    }
+
+    .mini-month:active {
+      opacity: 0.72;
+    }
+
+    .mini-month-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+
+    .mini-month-title.current-m {
+      color: #3b82f6;
+    }
+
+    .mini-days {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      column-gap: 4px;
+      row-gap: 7px;
+      text-align: center;
+      font-size: 0.74rem;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mini-dow {
+      color: #9ca3af;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding-bottom: 3px;
+    }
+
+    .mini-day {
+      padding: 3px 1px;
+      border-radius: 999px;
+      line-height: 1.3;
+      min-width: 0;
+      color: var(--text);
+    }
+
+    .mini-day.today {
+      background: var(--today-bg);
+      color: var(--today-text);
+      font-weight: 700;
+    }
+
+    /* Widget View / Home Screen Widget Preview */
+    .widget-view-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .widget-preview-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .widget-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .widget-date-big {
+      font-size: 1.55rem;
+      font-weight: 800;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .widget-hijri-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .widget-badge-pill {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+    }
+
+    .widget-mini-strip {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      text-align: center;
+    }
+
+    .widget-day-chip {
+      padding: 6px 2px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+
+    .widget-day-chip.today {
+      background: var(--today-bg);
+      border-color: var(--today-bg);
+      color: var(--today-text);
+    }
+
+    .widget-chip-dow {
+      font-size: 0.62rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .widget-day-chip.today .widget-chip-dow {
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .widget-chip-num {
+      font-size: 0.86rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Events Section */
+    .events-area {
+      margin-top: 4px;
+      padding-top: 8px;
+    }
+
+    .section-handle {
+      width: 34px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      margin: 0 auto 12px;
+    }
+
+    body.theme-light .section-handle {
+      background: rgba(0, 0, 0, 0.14);
+    }
+
+    .empty-events-msg {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.92rem;
+      padding: 14px 8px;
+    }
+
+    .events-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .event-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .event-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .event-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Bottom Navigation (4 tabs: Year, Month, Week, Widget) */
+        .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 8px 4px calc(10px + env(safe-area-inset-bottom, 0px));
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      z-index: 50;
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      font-size: 0.72rem;
+      font-weight: 600;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .nav-btn.active {
+      color: var(--text);
+    }
+
+    .nav-icon-box {
+      width: 24px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.98rem;
+      line-height: 1;
+    }
+
+    .widget-tab-badge {
+      border: 1.5px solid currentColor;
+      border-radius: 6px;
+      padding: 1px 4px;
+      font-size: 0.64rem;
+      font-weight: 800;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Full Screen Modals */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 80;
+      display: none;
+      flex-direction: column;
+      overflow-y: auto;
+      padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-top {
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      z-index: 5;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 800;
+      flex: 1;
+    }
+
+    .modal-body {
+      max-width: 100%;
+      width: 100%;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .settings-section-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 4px 2px 6px;
+    }
+
+    .settings-group {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .settings-row {
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .settings-row:last-child {
+      border-bottom: none;
+    }
+
+    .settings-row-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+    }
+
+    .settings-row-title {
+      font-size: 0.94rem;
+      font-weight: 600;
+    }
+
+    .settings-row-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    select.clean-select,
+    input.clean-input,
+    textarea.clean-textarea {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.86rem;
+      font-family: inherit;
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: #3f3f46;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.18s ease;
+    }
+
+    body.theme-light .toggle-slider {
+      background: #cbd5e1;
+    }
+
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.18s ease;
+    }
+
+    .toggle-switch input:checked + .toggle-slider {
+      background: var(--accent);
+    }
+
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(20px);
+    }
+
+    .btn-pill {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 11px;
+      padding: 8px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-pill.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-pill.danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: var(--danger);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .field-group label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .modal-footer-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 480px) {
+      .day-cell {
+        height: 50px;
+      }
+      .primary-day {
+        font-size: 0.94rem;
+      }
+      .secondary-day {
+        font-size: 0.66rem;
+      }
+    }
+  </style>
+</head>
+<body class="theme-black div-solid">
+  <div class="app">
+    <header class="header-bar">
+      <div class="title-block">
+        <h1 class="main-title" id="mainHeading">2026/12</h1>
+        <p class="sub-title" id="subHeading">Raj. 3, 1448 AH</p>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="todayJumpBtn" type="button" title="Today">↺</button>
+        <button class="icon-btn" id="addEventTopBtn" type="button" aria-label="Add event">+</button>
+        <button class="icon-btn" id="moreDotsBtn" type="button" aria-label="More options" aria-expanded="false">
+          <span class="three-dots" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </span>
+        </button>
+
+        <div class="dropdown-menu" id="moreDropdown">
+          <button class="dropdown-item" id="openSettingsFromMenu" type="button">
+            <span data-i18n="settings">Settings</span>
+            <span>⚙</span>
+          </button>
+          <div class="menu-divider"></div>
+          <button class="dropdown-item" id="exportBackupFromMenu" type="button">
+            <span data-i18n="exportBackup">Export backup</span>
+            <span>↓</span>
+          </button>
+          <button class="dropdown-item" id="importBackupFromMenu" type="button">
+            <span data-i18n="importBackup">Import backup</span>
+            <span>↑</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Prayer Times Widget -->
+    <section class="prayer-card" id="prayerCard">
+      <div class="prayer-next-row">
+        <span class="prayer-next-label">
+          <span id="remainingPrefix">Time remaining until</span>
+          <span class="prayer-next-name" id="nextPrayerName">Fajr</span>
+          <span id="prayerCityLabel" style="opacity:0.75;"> · Taif</span>
+        </span>
+        <span class="prayer-countdown" id="prayerCountdown">--:--:--</span>
+      </div>
+      <div class="prayer-all-grid hidden" id="allPrayersGrid"></div>
+    </section>
+
+    <!-- Month / Week View -->
+    <section id="calendarGridContainer">
+      <div class="weekdays-row" id="weekdaysRow"></div>
+      <div class="days-grid" id="daysGrid"></div>
+    </section>
+
+    <!-- Home Screen Widget View -->
+    <section id="widgetViewContainer" class="hidden">
+      <div class="widget-view-stack">
+        <div class="widget-preview-box">
+          <div class="widget-top-row">
+            <div>
+              <div class="widget-date-big" id="widgetDateTitle">Dec 13, 2026</div>
+              <div class="widget-hijri-sub" id="widgetHijriTitle">Raj. 3, 1448 AH</div>
+            </div>
+            <div class="widget-badge-pill" id="widgetNextPrayerBadge">Fajr --:--:--</div>
+          </div>
+          <div class="widget-mini-strip" id="widgetWeekStrip"></div>
+        </div>
+
+        <div class="widget-preview-box" style="padding:14px 16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <div class="settings-row-title" id="homeWidgetGuideTitle" data-i18n="homeWidgetGuideTitle">Home Screen Widget</div>
+              <div class="settings-row-sub" id="homeWidgetGuideSub" data-i18n="homeWidgetGuideSub">Add to Home Screen from your browser menu to keep it outside</div>
+            </div>
+            <button class="btn-pill primary" id="copyWidgetTextBtn" type="button" id="copyWidgetBtn">Copy Widget Summary</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Events Area -->
+    <section class="events-area" id="eventsArea">
+      <div class="section-handle"></div>
+      <div id="eventsContent"></div>
+    </section>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="Calendar views">
+    <button class="nav-btn active" data-nav="month" id="navMonthBtn" type="button">
+      <span class="nav-icon-box">▤</span>
+      <span data-i18n="month">Month</span>
+    </button>
+    <button class="nav-btn" data-nav="week" id="navWeekBtn" type="button">
+      <span class="nav-icon-box">▭</span>
+      <span data-i18n="week">Week</span>
+    </button>
+    <button class="nav-btn" data-nav="widget" id="navWidgetBtn" type="button">
+      <span class="nav-icon-box"><span class="widget-tab-badge" id="widgetNavNum">13</span></span>
+      <span data-i18n="widget">Widget</span>
+    </button>
+  </nav>
+
+  <input type="file" id="importFileInput" accept="application/json,.json" class="hidden" />
+
+  <!-- Unified Settings Modal -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal-top">
+      <button class="icon-btn" id="closeSettingsBtn" type="button" aria-label="Back">←</button>
+      <h2 class="modal-title" data-i18n="settings">Settings</h2>
+    </div>
+    <div class="modal-body">
+      <div class="settings-section-label" data-i18n="secGeneral">Language &amp; Appearance</div>
+      <div class="settings-group">
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" data-i18n="language">Language</span>
+            <span class="settings-row-sub" data-i18n="languageSub">English is default</span>
+          </div>
+          <select class="clean-select" id="settingLang">
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+          </select>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" data-i18n="theme">Theme</span>
+            <span class="settings-row-sub" data-i18n="themeSub">Pure black, slate dark, or light</span>
+          </div>
+          <select class="clean-select" id="settingTheme">
+            <option value="black" data-i18n="themeBlack">Pure Black</option>
+            <option value="slate" data-i18n="themeSlate">Slate Dark</option>
+            <option value="light" data-i18n="themeLight">Light</option>
+          </select>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" data-i18n="dividerStyle">Day dividers</span>
+            <span class="settings-row-sub" data-i18n="dividerSub">Border style or no dividers</span>
+          </div>
+          <select class="clean-select" id="settingDivider">
+            <option value="solid" data-i18n="divSolid">Solid border</option>
+            <option value="pill" data-i18n="divPill">Rounded pill</option>
+            <option value="dashed" data-i18n="divDashed">Dashed border</option>
+            <option value="none" data-i18n="divNone">No dividers</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="settings-section-label" data-i18n="secCalendar">Calendar &amp; Hijri</div>
+      <div class="settings-group">
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" data-i18n="dateMode">Calendar dates</span>
+            <span class="settings-row-sub" data-i18n="dateModeSub">Together, Hijri only, or Gregorian only</span>
+          </div>
+          <select class="clean-select" id="settingDateMode">
+            <option value="both" data-i18n="modeBoth">Hijri &amp; Gregorian</option>
+            <option value="hijri" data-i18n="modeHijri">Hijri only</option>
+            <option value="gregorian" data-i18n="modeGregorian">Gregorian only</option>
+          </select>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" data-i18n="primaryCal">Primary calendar</span>
+            <span class="settings-row-sub" data-i18n="primaryCalSub">Top number when showing both</span>
+          </div>
+          <select class="clean-select" id="settingPrimaryCal">
+            <option value="gregorian" data-i18n="gregorian">Gregorian</option>
+            <option value="hijri" data-i18n="hijri">Hijri</option>
+          </select>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" data-i18n="weekStart">Start of week</span>
+          </div>
+          <select class="clean-select" id="settingWeekStart">
+            <option value="sat" data-i18n="saturday">Saturday</option>
+            <option value="sun" data-i18n="sunday">Sunday</option>
+            <option value="mon" data-i18n="monday">Monday</option>
+          </select>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" data-i18n="showEvents">Show events list</span>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="settingShowEvents" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-section-label" data-i18n="secPrayer">Prayer Times</div>
+      <div class="settings-group">
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" data-i18n="showPrayerBar">Show prayer countdown</span>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="settingShowPrayers" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" data-i18n="prayerDisplayMode">Prayer display</span>
+            <span class="settings-row-sub" data-i18n="prayerDisplaySub">All 6 times or next prayer only</span>
+          </div>
+          <select class="clean-select" id="settingPrayerMode">
+            <option value="all" data-i18n="allPrayers">All prayer times</option>
+            <option value="next_only" data-i18n="nextPrayerOnly">Next prayer only</option>
+          </select>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" data-i18n="city">City</span>
+          </div>
+          <select class="clean-select" id="settingCity">
+            <option value="taif">Taif / الطائف</option>
+            <option value="makkah">Makkah / مكة</option>
+            <option value="jeddah">Jeddah / جدة</option>
+            <option value="riyadh">Riyadh / الرياض</option>
+            <option value="madinah">Madinah / المدينة</option>
+            <option value="dammam">Dammam / الدمام</option>
+            <option value="abha">Abha / أبها</option>
+            <option value="cairo">Cairo / القاهرة</option>
+          </select>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" data-i18n="prayerOffset">Prayer offset (min)</span>
+          </div>
+          <input class="clean-input" type="number" id="settingPrayerOffset" min="-60" max="60" step="1" style="width:82px;" />
+        </div>
+      </div>
+
+      <div class="settings-section-label" data-i18n="secBackup">Backup &amp; Data</div>
+      <div class="settings-group">
+                <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" id="syncEmailTitle">ربط الحساب (الإيميل)</span>
+            <span class="settings-row-sub" id="syncEmailSub">احفظ بريدك الإلكتروني لربط النسخ والمزامنة بين أجهزتك</span>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <input class="clean-input" type="email" id="settingSyncEmail" placeholder="name@example.com" style="width:170px;" />
+            <button class="btn-pill primary" id="saveSyncEmailBtn" type="button">ربط</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" id="syncStatusLabel">حالة الربط والمزامنة</span>
+            <span class="settings-row-sub" id="syncStatusDetail">غير مرتبط بعد</span>
+          </div>
+          <button class="btn-pill" id="syncNowBtn" type="button">مزامنة الآن</button>
+        </div>
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title" data-i18n="backupTitle">JSON Backup</span>
+            <span class="settings-row-sub" id="backupStatusText" data-i18n="backupSub">Export or restore your events</span>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-pill" id="exportBackupBtn" type="button" data-i18n="exportShort">Export</button>
+            <button class="btn-pill" id="importBackupBtn" type="button" data-i18n="importShort">Import</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Event Modal -->
+  <div class="modal-overlay" id="eventModal">
+    <div class="modal-top">
+      <button class="icon-btn" id="closeEventModalBtn" type="button" aria-label="Close">←</button>
+      <h2 class="modal-title" id="eventModalHeading">New event</h2>
+    </div>
+    <div class="modal-body">
+      <div class="settings-group" style="padding:14px;">
+        <form id="eventForm">
+          <input type="hidden" id="eventEditId" />
+          <div class="field-group">
+            <label for="eventDateInput" data-i18n="dateField">Date</label>
+            <input class="clean-input" type="date" id="eventDateInput" required />
+          </div>
+          <div class="field-group">
+            <label for="eventTimeInput" data-i18n="timeField">Time (optional)</label>
+            <input class="clean-input" type="time" id="eventTimeInput" />
+          </div>
+          <div class="field-group">
+            <label for="eventTitleInput" data-i18n="titleField">Title</label>
+            <input class="clean-input" type="text" id="eventTitleInput" required />
+          </div>
+          <div class="field-group">
+            <label for="eventNoteInput" data-i18n="noteField">Notes (optional)</label>
+            <textarea class="clean-textarea" id="eventNoteInput" rows="3"></textarea>
+          </div>
+          <div class="modal-footer-actions">
+            <button class="btn-pill danger hidden" id="deleteEventBtn" type="button" data-i18n="deleteBtn">Delete</button>
+            <button class="btn-pill" id="cancelEventBtn" type="button" data-i18n="cancelBtn">Cancel</button>
+            <button class="btn-pill primary" type="submit" data-i18n="saveBtn">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "taqwimi_v3_state";
+
+    const CITIES = {
+      taif:    { en: "Taif", ar: "الطائف", lat: 21.2703, lng: 40.4158, tz: 3 },
+      makkah:  { en: "Makkah", ar: "مكة المكرمة", lat: 21.3891, lng: 39.8579, tz: 3 },
+      jeddah:  { en: "Jeddah", ar: "جدة", lat: 21.4858, lng: 39.1925, tz: 3 },
+      riyadh:  { en: "Riyadh", ar: "الرياض", lat: 24.7136, lng: 46.6753, tz: 3 },
+      madinah: { en: "Madinah", ar: "المدينة المنورة", lat: 24.5247, lng: 39.5692, tz: 3 },
+      dammam:  { en: "Dammam", ar: "الدمام", lat: 26.4207, lng: 50.0888, tz: 3 },
+      abha:    { en: "Abha", ar: "أبها", lat: 18.2164, lng: 42.5053, tz: 3 },
+      cairo:   { en: "Cairo", ar: "القاهرة", lat: 30.0444, lng: 31.2357, tz: 2 }
+    };
+
+    const I18N = {
+      en: {
+        settings: "Settings",
+        exportBackup: "Export backup",
+        importBackup: "Import backup",
+        year: "Year",
+        month: "Month",
+        week: "Week",
+        widget: "Widget",
+        homeWidgetGuideTitle: "Home Screen Widget",
+        homeWidgetGuideSub: "Add to Home Screen from your browser menu to keep it outside",
+        secGeneral: "Language & Appearance",
+        language: "Language",
+        languageSub: "English is default",
+        theme: "Theme",
+        themeSub: "Pure black, slate dark, or light",
+        themeBlack: "Pure Black",
+        themeSlate: "Slate Dark",
+        themeLight: "Light",
+        dividerStyle: "Day dividers",
+        dividerSub: "Border style or no dividers",
+        divSolid: "Solid border",
+        divPill: "Rounded pill",
+        divDashed: "Dashed border",
+        divNone: "No dividers",
+        secCalendar: "Calendar & Hijri",
+        dateMode: "Calendar dates",
+        dateModeSub: "Together, Hijri only, or Gregorian only",
+        modeBoth: "Hijri & Gregorian",
+        modeHijri: "Hijri only",
+        modeGregorian: "Gregorian only",
+        primaryCal: "Primary calendar",
+        primaryCalSub: "Top number when showing both",
+        gregorian: "Gregorian",
+        hijri: "Hijri",
+        weekStart: "Start of week",
+        saturday: "Saturday",
+        sunday: "Sunday",
+        monday: "Monday",
+        showEvents: "Show events list",
+        secPrayer: "Prayer Times",
+        showPrayerBar: "Show prayer countdown",
+        prayerDisplayMode: "Prayer display",
+        prayerDisplaySub: "All 6 times or next prayer only",
+        allPrayers: "All prayer times",
+        nextPrayerOnly: "Next prayer only",
+        city: "City",
+        prayerOffset: "Prayer offset (min)",
+        secBackup: "Backup & Data",
+        backupTitle: "JSON Backup",
+        backupSub: "Export or restore your events",
+        exportShort: "Export",
+        importShort: "Import",
+        remainingPrefix: "Time remaining until",
+        noEventsToday: "No events today",
+        newEvent: "New event",
+        editEvent: "Edit event",
+        dateField: "Date",
+        timeField: "Time (optional)",
+        titleField: "Title",
+        noteField: "Notes (optional)",
+        deleteBtn: "Delete",
+        cancelBtn: "Cancel",
+        saveBtn: "Save",
+        editBtn: "Edit",
+        todayBadge: "TODAY",
+        hijriShortMonths: ["Muh.", "Saf.", "Rab. I", "Rab. II", "Jum. I", "Jum. II", "Raj.", "Sha.", "Ram.", "Shaw.", "Dhu'l-Q.", "Dhu'l-H."],
+        prayers: { fajr: "Fajr", sunrise: "Sunrise", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha" }
+      },
+      ar: {
+        settings: "الضبط",
+        exportBackup: "تصدير نسخة احتياطية",
+        importBackup: "استيراد نسخة احتياطية",
+        year: "السنة",
+        month: "الشهر",
+        week: "الأسبوع",
+        widget: "الويدجت",
+        homeWidgetGuideTitle: "ويدجت الشاشة الرئيسية",
+        homeWidgetGuideSub: "أضف التطبيق/الاختصار للشاشة الرئيسية من قائمة المتصفح لتثبيته بالخارج",
+        secGeneral: "اللغة والمظهر",
+        language: "اللغة",
+        languageSub: "الإنجليزية افتراضية",
+        theme: "الثيم",
+        themeSub: "أسود صافي، رمادي داكن، أو نهاري",
+        themeBlack: "أسود صافي",
+        themeSlate: "رمادي داكن",
+        themeLight: "نهاري",
+        dividerStyle: "شكل فواصل الأيام",
+        dividerSub: "إطار متصل، دائري، متقطع، أو بدون فواصل",
+        divSolid: "إطار متصل",
+        divPill: "إطار دائري",
+        divDashed: "إطار متقطع",
+        divNone: "بدون فواصل",
+        secCalendar: "التقويم والهجري",
+        dateMode: "إظهار التاريخ",
+        dateModeSub: "معاً، هجري فقط، أو ميلادي فقط",
+        modeBoth: "هجري وميلادي معاً",
+        modeHijri: "هجري فقط",
+        modeGregorian: "ميلادي فقط",
+        primaryCal: "التقويم الأساسي",
+        primaryCalSub: "الرقم العلوي عند العرض معاً",
+        gregorian: "ميلادي",
+        hijri: "هجري",
+        weekStart: "بداية الأسبوع",
+        saturday: "السبت",
+        sunday: "الأحد",
+        monday: "الإثنين",
+        showEvents: "إظهار قائمة المواعيد",
+        secPrayer: "مواقيت الصلاة",
+        showPrayerBar: "إظهار عداد الصلاة",
+        prayerDisplayMode: "عرض أوقات الصلاة",
+        prayerDisplaySub: "كل الأوقات أو الوقت القادم فقط",
+        allPrayers: "كل أوقات الصلاة",
+        nextPrayerOnly: "الوقت القادم فقط",
+        city: "المدينة",
+        prayerOffset: "تعديل الدقائق (±)",
+        secBackup: "النسخ الاحتياطي",
+        backupTitle: "نسخة JSON",
+        backupSub: "تصدير أو استعادة المواعيد",
+        exportShort: "تصدير",
+        importShort: "استيراد",
+        remainingPrefix: "متبقي على",
+        noEventsToday: "لا توجد مواعيد اليوم",
+        newEvent: "إضافة موعد",
+        editEvent: "تعديل موعد",
+        dateField: "التاريخ",
+        timeField: "الوقت (اختياري)",
+        titleField: "العنوان",
+        noteField: "ملاحظات (اختياري)",
+        deleteBtn: "حذف",
+        cancelBtn: "إلغاء",
+        saveBtn: "حفظ",
+        editBtn: "تعديل",
+        todayBadge: "اليوم",
+        hijriShortMonths: ["محرم", "صفر", "ربيع ١", "ربيع ٢", "جمادى ١", "جمادى ٢", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"],
+        prayers: { fajr: "الفجر", sunrise: "الشروق", dhuhr: "الظهر", asr: "العصر", maghrib: "المغرب", isha: "العشاء" }
+      }
+    };
+
+    function pad2(n) {
+      return String(Math.floor(Math.abs(n))).padStart(2, "0");
+    }
+
+    function formatDateISO(date) {
+      return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+    }
+
+    function parseDateISO(iso) {
+      const [y, m, d] = iso.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    const defaultState = () => {
+      const now = new Date();
+      return {
+        activeTab: "month",
+        viewYear: now.getFullYear(),
+        viewMonth: now.getMonth(),
+        selectedDate: formatDateISO(now),
+        settings: {
+          lang: "en",
+          theme: "black",
+          dividerStyle: "solid",
+          dateMode: "both",
+          primaryCalendar: "gregorian",
+          weekStart: "sat",
+          showEvents: true,
+          showPrayers: true,
+          prayerDisplayMode: "all",
+          city: "taif",
+          prayerOffsetMinutes: 0
+        },
+        events: []
+      };
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        const base = defaultState();
+        return {
+          activeTab: ["month", "widget"].includes(parsed.activeTab) ? parsed.activeTab : "month",
+          viewYear: typeof parsed.viewYear === "number" ? parsed.viewYear : base.viewYear,
+          viewMonth: typeof parsed.viewMonth === "number" ? parsed.viewMonth : base.viewMonth,
+          selectedDate: typeof parsed.selectedDate === "string" ? parsed.selectedDate : base.selectedDate,
+          settings: { ...base.settings, ...(parsed.settings || {}) },
+          events: Array.isArray(parsed.events) ? parsed.events : []
+        };
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function t(key) {
+      const lang = state.settings.lang === "ar" ? "ar" : "en";
+      return I18N[lang][key] ?? I18N.en[key] ?? key;
+    }
+
+    function getHijriParts(date) {
+      const fmt = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
+        day: "numeric",
+        month: "numeric",
+        year: "numeric"
+      });
+      const parts = fmt.formatToParts(date);
+      const day = Number(parts.find(p => p.type === "day")?.value || 1);
+      const month = Number(parts.find(p => p.type === "month")?.value || 1);
+      const year = Number(parts.find(p => p.type === "year")?.value || 1448);
+      const lang = state.settings.lang === "ar" ? "ar" : "en";
+      const monthShort = I18N[lang].hijriShortMonths[month - 1] || `${month}`;
+      return { day, month, year, monthShort };
+    }
+
+    function deg2rad(d) { return (d * Math.PI) / 180; }
+    function rad2deg(r) { return (r * 180) / Math.PI; }
+    function fixHour(a) { return a - 24 * Math.floor(a / 24); }
+
+    function julianDate(year, month, day) {
+      if (month <= 2) { year -= 1; month += 12; }
+      const A = Math.floor(year / 100);
+      const B = 2 - A + Math.floor(A / 4);
+      return Math.floor(365.25 * (year + 4716)) + Math.floor(30.6001 * (month + 1)) + day + B - 1524.5;
+    }
+
+    function sunPosition(jd) {
+      const D = jd - 2451545.0;
+      const g = fixHour(357.529 + 0.98560028 * D);
+      const q = fixHour(280.459 + 0.98564736 * D);
+      const L = fixHour(q + 1.915 * Math.sin(deg2rad(g)) + 0.020 * Math.sin(deg2rad(2 * g)));
+      const e = 23.439 - 0.00000036 * D;
+      const RA = rad2deg(Math.atan2(Math.cos(deg2rad(e)) * Math.sin(deg2rad(L)), Math.cos(deg2rad(L)))) / 15;
+      const eqT = q / 15 - fixHour(RA);
+      const decl = rad2deg(Math.asin(Math.sin(deg2rad(e)) * Math.sin(deg2rad(L))));
+      return { decl, eqT };
+    }
+
+    function computePrayerTimes(date, cityKey, offsetMin) {
+      const city = CITIES[cityKey] || CITIES.taif;
+      const jd = julianDate(date.getFullYear(), date.getMonth() + 1, date.getDate()) - city.lng / (15 * 24);
+      const { decl, eqT } = sunPosition(jd);
+      const dhuhr = fixHour(12 + city.tz - city.lng / 15 - eqT);
+      const latRad = deg2rad(city.lat);
+      const declRad = deg2rad(decl);
+
+      function hourAngle(angle) {
+        const cosH = (-Math.sin(deg2rad(angle)) - Math.sin(latRad) * Math.sin(declRad)) /
+          (Math.cos(latRad) * Math.cos(declRad));
+        return rad2deg(Math.acos(Math.max(-1, Math.min(1, cosH)))) / 15;
+      }
+
+      const fajr = dhuhr - hourAngle(18.5);
+      const sunrise = dhuhr - hourAngle(0.833);
+      const asrAngle = rad2deg(Math.atan(1 / (1 + Math.tan(Math.abs(latRad - declRad)))));
+      const asr = dhuhr + hourAngle(asrAngle);
+      const maghrib = dhuhr + hourAngle(0.833);
+      const isha = maghrib + 1.5;
+
+      const locale = state.settings.lang === "ar" ? "ar-EG" : "en-US";
+      const prayerNames = (state.settings.lang === "ar" ? I18N.ar : I18N.en).prayers;
+
+      return [
+        { key: "fajr", name: prayerNames.fajr, hours: fajr },
+        { key: "sunrise", name: prayerNames.sunrise, hours: sunrise },
+        { key: "dhuhr", name: prayerNames.dhuhr, hours: dhuhr },
+        { key: "asr", name: prayerNames.asr, hours: asr },
+        { key: "maghrib", name: prayerNames.maghrib, hours: maghrib },
+        { key: "isha", name: prayerNames.isha, hours: isha }
+      ].map(item => {
+        const totalSec = Math.round(fixHour(item.hours) * 3600) + offsetMin * 60;
+        const normSec = ((totalSec % 86400) + 86400) % 86400;
+        const h = Math.floor(normSec / 3600);
+        const m = Math.floor((normSec % 3600) / 60);
+        const s = normSec % 60;
+        const dt = new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, m, s);
+        const timeStr = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", hour12: true }).format(dt);
+        return { ...item, dateObj: dt, timeStr };
+      });
+    }
+
+    function updatePrayerWidget() {
+      const card = document.getElementById("prayerCard");
+      if (!state.settings.showPrayers) {
+        card.classList.add("hidden");
+      } else {
+        card.classList.remove("hidden");
+      }
+
+      const lang = state.settings.lang === "ar" ? "ar" : "en";
+      const city = CITIES[state.settings.city] || CITIES.taif;
+      const now = new Date();
+      const prayers = computePrayerTimes(now, state.settings.city, state.settings.prayerOffsetMinutes);
+
+      let nextPrayer = prayers.find(p => p.dateObj > now);
+      let isTomorrow = false;
+      if (!nextPrayer) {
+        const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        nextPrayer = computePrayerTimes(tomorrow, state.settings.city, state.settings.prayerOffsetMinutes)[0];
+        isTomorrow = true;
+      }
+
+      const diffSec = Math.max(0, Math.floor((nextPrayer.dateObj - now) / 1000));
+      const hrs = Math.floor(diffSec / 3600);
+      const mins = Math.floor((diffSec % 3600) / 60);
+      const secs = diffSec % 60;
+      const countdownStr = `${pad2(hrs)}:${pad2(mins)}:${pad2(secs)}`;
+
+      document.getElementById("remainingPrefix").textContent = t("remainingPrefix") + " ";
+      document.getElementById("nextPrayerName").textContent = nextPrayer.name;
+      document.getElementById("prayerCityLabel").textContent = ` · ${city[lang]}`;
+      document.getElementById("prayerCountdown").textContent = countdownStr;
+
+      const badge = document.getElementById("widgetNextPrayerBadge");
+      if (badge) {
+        badge.textContent = `${nextPrayer.name} · ${countdownStr}`;
+      }
+
+      const allGrid = document.getElementById("allPrayersGrid");
+      if (state.settings.prayerDisplayMode === "next_only") {
+        allGrid.classList.add("hidden");
+      } else {
+        allGrid.classList.remove("hidden");
+        allGrid.innerHTML = prayers.map(p => {
+          const active = !isTomorrow && p.key === nextPrayer.key;
+          return `
+            <div class="prayer-slot ${active ? "active-next" : ""}">
+              <div class="prayer-slot-name">${p.name}</div>
+              <div class="prayer-slot-time">${p.timeStr}</div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function getWeekdayOffset(jsDay) {
+      const startMap = { sat: 6, sun: 0, mon: 1 };
+      const start = startMap[state.settings.weekStart] ?? 6;
+      return (jsDay - start + 7) % 7;
+    }
+
+    function getOrderedWeekdays() {
+      const lang = state.settings.lang === "ar" ? "ar" : "en";
+      const labels = lang === "ar"
+        ? ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"]
+        : ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+      const startMap = { sat: 6, sun: 0, mon: 1 };
+      const start = startMap[state.settings.weekStart] ?? 6;
+      return Array.from({ length: 7 }, (_, i) => labels[(start + i) % 7]);
+    }
+
+    function applyThemeAndDirection() {
+      const isAr = state.settings.lang === "ar";
+      document.documentElement.lang = isAr ? "ar" : "en";
+      document.documentElement.dir = isAr ? "rtl" : "ltr";
+
+      document.body.classList.remove("theme-black", "theme-slate", "theme-light", "div-none", "div-solid", "div-dashed", "div-pill");
+      document.body.classList.add(`theme-${state.settings.theme || "black"}`);
+      document.body.classList.add(`div-${state.settings.dividerStyle || "solid"}`);
+
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const k = el.getAttribute("data-i18n");
+        el.textContent = t(k);
+      });
+    }
+
+    function renderAll() {
+      applyThemeAndDirection();
+
+      const now = new Date();
+      const todayISO = formatDateISO(now);
+      const selDate = parseDateISO(state.selectedDate);
+      const hijriSel = getHijriParts(selDate);
+
+      document.getElementById("widgetNavNum").textContent = String(now.getDate());
+
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-nav") === state.activeTab);
+      });
+
+      const yearContainer = document.getElementById("yearViewContainer");
+      const calContainer = document.getElementById("calendarGridContainer");
+      const widgetContainer = document.getElementById("widgetViewContainer");
+      const mainHeading = document.getElementById("mainHeading");
+      const subHeading = document.getElementById("subHeading");
+
+      yearContainer.classList.add("hidden");
+      calContainer.classList.add("hidden");
+      widgetContainer.classList.add("hidden");
+
+      subHeading.classList.remove("hidden"); else if (state.activeTab === "widget") {
+        widgetContainer.classList.remove("hidden");
+        renderWidgetView(now, todayISO, selDate, mainHeading, subHeading);
+      } else {
+        calContainer.classList.remove("hidden");
+        renderCalendarDaysView(now, todayISO, selDate, mainHeading, subHeading);
+      }
+
+      renderEvents();
+      updatePrayerWidget();
+    }
+
+    function renderWidgetView(now, todayISO, selDate, mainHeading, subHeading) {
+      const lang = state.settings.lang === "ar" ? "ar" : "en";
+      const locale = lang === "ar" ? "ar-EG" : "en-US";
+      const h = getHijriParts(selDate);
+
+      mainHeading.textContent = t("widget");
+      subHeading.textContent = `${selDate.getFullYear()}/${pad2(selDate.getMonth() + 1)}/${pad2(selDate.getDate())}`;
+
+      document.getElementById("widgetDateTitle").textContent = new Intl.DateTimeFormat(locale, {
+        weekday: "short",
+        month: "short",
+        day: "numeric"
+      }).format(selDate);
+      document.getElementById("widgetHijriTitle").textContent = `${h.monthShort} ${h.day}, ${h.year} AH`;
+
+      const offset = getWeekdayOffset(selDate.getDay());
+      const weekStart = new Date(selDate.getFullYear(), selDate.getMonth(), selDate.getDate() - offset);
+      const weekdays = getOrderedWeekdays();
+
+      const strip = document.getElementById("widgetWeekStrip");
+      strip.innerHTML = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i);
+        const iso = formatDateISO(d);
+        const isT = iso === todayISO;
+        return `
+          <div class="widget-day-chip ${isT ? "today" : ""}" data-iso="${iso}">
+            <span class="widget-chip-dow">${weekdays[i]}</span>
+            <span class="widget-chip-num">${d.getDate()}</span>
+          </div>
+        `;
+      }).join("");
+
+      strip.querySelectorAll(".widget-day-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          const iso = chip.getAttribute("data-iso");
+          if (!iso) return;
+          state.selectedDate = iso;
+          const clicked = parseDateISO(iso);
+          state.viewYear = clicked.getFullYear();
+          state.viewMonth = clicked.getMonth();
+          saveState();
+          
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    
+    const SYNC_EMAIL_KEY = "taqwimi_linked_email";
+    const SYNC_CLOUD_PREFIX = "taqwimi_cloud_snapshot_";
+
+    function getLinkedEmail() {
+      return (localStorage.getItem(SYNC_EMAIL_KEY) || "").trim().toLowerCase();
+    }
+
+    function refreshSyncUI() {
+      const emailInput = document.getElementById("settingSyncEmail");
+      const statusDetail = document.getElementById("syncStatusDetail");
+      const linked = getLinkedEmail();
+      if (emailInput && linked) {
+        emailInput.value = linked;
+      }
+      if (statusDetail) {
+        if (!linked) {
+          statusDetail.textContent = state.settings.lang === "ar" ? "غير مرتبط بعد" : "Not linked yet";
+        } else {
+          const snap = localStorage.getItem(SYNC_CLOUD_PREFIX + linked);
+          const lastTime = snap ? JSON.parse(snap).syncedAt : null;
+          if (state.settings.lang === "ar") {
+            statusDetail.textContent = lastTime
+              ? `مرتبط بـ ${linked} · آخر حفظ: ${new Date(lastTime).toLocaleString("ar-EG")}`
+              : `مرتبط بـ ${linked}`;
+          } else {
+            statusDetail.textContent = lastTime
+              ? `Linked: ${linked} · Last saved: ${new Date(lastTime).toLocaleString()}`
+              : `Linked: ${linked}`;
+          }
+        }
+      }
+    }
+
+    const saveSyncEmailBtn = document.getElementById("saveSyncEmailBtn");
+    if (saveSyncEmailBtn) {
+      saveSyncEmailBtn.addEventListener("click", () => {
+        const val = (document.getElementById("settingSyncEmail")?.value || "").trim().toLowerCase();
+        if (!val || !val.includes("@")) {
+          alert(state.settings.lang === "ar" ? "من فضلك أدخل بريدًا إلكترونيًا صحيحًا." : "Please enter a valid email address.");
+          return;
+        }
+        localStorage.setItem(SYNC_EMAIL_KEY, val);
+        const payload = {
+          email: val,
+          syncedAt: new Date().toISOString(),
+          settings: state.settings,
+          events: state.events
+        };
+        localStorage.setItem(SYNC_CLOUD_PREFIX + val, JSON.stringify(payload));
+        refreshSyncUI();
+      });
+    }
+
+    const syncNowBtn = document.getElementById("syncNowBtn");
+    if (syncNowBtn) {
+      syncNowBtn.addEventListener("click", () => {
+        const val = getLinkedEmail() || (document.getElementById("settingSyncEmail")?.value || "").trim().toLowerCase();
+        if (!val || !val.includes("@")) {
+          alert(state.settings.lang === "ar" ? "اربط الإيميل أولاً." : "Link an email first.");
+          return;
+        }
+        localStorage.setItem(SYNC_EMAIL_KEY, val);
+        const payload = {
+          email: val,
+          syncedAt: new Date().toISOString(),
+          settings: state.settings,
+          events: state.events
+        };
+        localStorage.setItem(SYNC_CLOUD_PREFIX + val, JSON.stringify(payload));
+        refreshSyncUI();
+      });
+    }
+    refreshSyncUI();
+
+    renderAll();
+        });
+      });
+    }
+
+    function renderYearView(now, todayISO) {
+      const grid = document.getElementById("yearMonthsGrid");
+      const lang = state.settings.lang === "ar" ? "ar" : "en";
+      const locale = lang === "ar" ? "ar-EG" : "en-US";
+      const startMap = { sat: 6, sun: 0, mon: 1 };
+      const start = startMap[state.settings.weekStart] ?? 6;
+      const miniLetters = lang === "ar"
+        ? ["ح", "ن", "ث", "ر", "خ", "ج", "س"]
+        : ["S", "M", "T", "W", "T", "F", "S"];
+      const orderedMini = Array.from({ length: 7 }, (_, i) => miniLetters[(start + i) % 7]);
+
+      grid.innerHTML = Array.from({ length: 12 }, (_, mIdx) => {
+        const mName = new Intl.DateTimeFormat(locale, { month: "short" }).format(new Date(state.viewYear, mIdx, 1));
+        const isCurrentMonth = now.getFullYear() === state.viewYear && now.getMonth() === mIdx;
+        const firstDay = new Date(state.viewYear, mIdx, 1);
+        const totalDays = new Date(state.viewYear, mIdx + 1, 0).getDate();
+        const padBefore = getWeekdayOffset(firstDay.getDay());
+
+        let cellsHtml = orderedMini.map(ch => `<div class="mini-dow">${ch}</div>`).join("");
+        for (let i = 0; i < padBefore; i++) cellsHtml += `<div></div>`;
+        for (let d = 1; d <= totalDays; d++) {
+          const iso = `${state.viewYear}-${pad2(mIdx + 1)}-${pad2(d)}`;
+          const isT = iso === todayISO;
+          cellsHtml += `<div class="mini-day ${isT ? "today" : ""}">${d}</div>`;
+        }
+
+        return `
+          <div class="mini-month" data-month="${mIdx}">
+            <div class="mini-month-title ${isCurrentMonth ? "current-m" : ""}">${mName}</div>
+            <div class="mini-days">${cellsHtml}</div>
+          </div>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".mini-month").forEach(card => {
+        card.addEventListener("click", () => {
+          state.viewMonth = Number(card.getAttribute("data-month"));
+          state.activeTab = "month";
+          saveState();
+          
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+        });
+      });
+    }
+
+    function renderCalendarDaysView(now, todayISO, selDate, mainHeading, subHeading) {
+      const weekdaysRow = document.getElementById("weekdaysRow");
+      const daysGrid = document.getElementById("daysGrid");
+
+      weekdaysRow.innerHTML = getOrderedWeekdays().map(w => `<div class="weekday-label">${w}</div>`).join("");
+
+      const dateMode = state.settings.dateMode;
+      const isHijriPrimary = state.settings.primaryCalendar === "hijri";
+
+      let listOfDates = [];
+
+      if (state.activeTab === "week") {
+        const offset = getWeekdayOffset(selDate.getDay());
+        const weekStart = new Date(selDate.getFullYear(), selDate.getMonth(), selDate.getDate() - offset);
+        const hStart = getHijriParts(weekStart);
+        mainHeading.textContent = `${weekStart.getFullYear()}/${pad2(weekStart.getMonth() + 1)}`;
+        subHeading.textContent = `${hStart.monthShort} ${hStart.day}, ${hStart.year} AH`;
+        listOfDates = Array.from({ length: 7 }, (_, i) => ({
+          date: new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i),
+          outMonth: false
+        }));
+      } else {
+        const y = state.viewYear;
+        const m = state.viewMonth;
+        mainHeading.textContent = `${y}/${pad2(m + 1)}`;
+        const hMid = getHijriParts(new Date(y, m, 15));
+        subHeading.textContent = `${hMid.monthShort} ${hMid.day}, ${hMid.year} AH`;
+
+        const firstOfMonth = new Date(y, m, 1);
+        const lastOfMonth = new Date(y, m + 1, 0);
+        const daysInMonth = lastOfMonth.getDate();
+        const padBefore = getWeekdayOffset(firstOfMonth.getDay());
+
+        for (let i = padBefore; i > 0; i--) {
+          listOfDates.push({ date: new Date(y, m, 1 - i), outMonth: true });
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+          listOfDates.push({ date: new Date(y, m, d), outMonth: false });
+        }
+        while (listOfDates.length % 7 !== 0) {
+          const nextIdx = listOfDates.length - padBefore - daysInMonth + 1;
+          listOfDates.push({ date: new Date(y, m + 1, nextIdx), outMonth: true });
+        }
+      }
+
+      daysGrid.innerHTML = listOfDates.map(item => {
+        const dObj = item.date;
+        const outMonth = Boolean(item.outMonth);
+        const iso = formatDateISO(dObj);
+        const hijri = getHijriParts(dObj);
+        const gDay = dObj.getDate();
+        const hDay = hijri.day;
+        const isToday = iso === todayISO;
+        const hasEvents = state.events.some(ev => ev.date === iso);
+
+        let topNum = gDay;
+        let subNum = "";
+
+        if (dateMode === "hijri") {
+          topNum = hDay;
+          subNum = "";
+        } else if (dateMode === "gregorian") {
+          topNum = gDay;
+          subNum = "";
+        } else {
+          if (isHijriPrimary) {
+            topNum = hDay;
+            subNum = `${gDay}`;
+          } else {
+            topNum = gDay;
+            subNum = `${hDay}`;
+          }
+        }
+
+        const classes = [
+          "day-cell",
+          outMonth ? "out-month" : "",
+          isToday ? "is-today" : "",
+          iso === state.selectedDate ? "selected" : ""
+        ].filter(Boolean).join(" ");
+
+        return `
+          <div class="${classes}" data-iso="${iso}">
+            <span class="primary-day">${topNum}</span>
+            ${subNum ? `<span class="secondary-day">${subNum}</span>` : ""}
+            ${isToday ? `<span class="today-pill">${t("todayBadge")}</span>` : ""}
+            ${hasEvents ? `<span class="event-dot"></span>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      daysGrid.querySelectorAll(".day-cell").forEach(cell => {
+        cell.addEventListener("click", () => {
+          const iso = cell.getAttribute("data-iso");
+          if (!iso) return;
+          state.selectedDate = iso;
+          const clicked = parseDateISO(iso);
+          state.viewYear = clicked.getFullYear();
+          state.viewMonth = clicked.getMonth();
+          saveState();
+          
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+        });
+      });
+    }
+
+    function renderEvents() {
+      const area = document.getElementById("eventsArea");
+      const content = document.getElementById("eventsContent");
+      if (!state.settings.showEvents) {
+        area.classList.add("hidden");
+        return;
+      }
+      area.classList.remove("hidden");
+
+      const dayEvents = state.events.filter(ev => ev.date === state.selectedDate);
+      if (!dayEvents.length) {
+        content.innerHTML = `<div class="empty-events-msg">${t("noEventsToday")}</div>`;
+        return;
+      }
+
+      content.innerHTML = `<div class="events-list">${dayEvents.map(ev => `
+        <div class="event-card" data-ev-id="${ev.id}">
+          <div>
+            <div class="event-title">${escapeHtml(ev.title)}</div>
+            ${(ev.time || ev.note) ? `<div class="event-meta">${ev.time ? escapeHtml(ev.time) : ""}${ev.time && ev.note ? " · " : ""}${ev.note ? escapeHtml(ev.note) : ""}</div>` : ""}
+          </div>
+          <button class="btn-pill edit-ev-btn" type="button">${t("editBtn")}</button>
+        </div>
+      `).join("")}</div>`;
+
+      content.querySelectorAll(".edit-ev-btn").forEach(btn => {
+        btn.addEventListener("click", e => {
+          e.stopPropagation();
+          const id = btn.closest(".event-card")?.getAttribute("data-ev-id");
+          const found = state.events.find(item => item.id === id);
+          if (found) openEventModal(found);
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    const moreDotsBtn = document.getElementById("moreDotsBtn");
+    const moreDropdown = document.getElementById("moreDropdown");
+
+    function toggleDropdown(force) {
+      const open = force !== undefined ? force : !moreDropdown.classList.contains("open");
+      moreDropdown.classList.toggle("open", open);
+      moreDotsBtn.setAttribute("aria-expanded", String(open));
+    }
+
+    moreDotsBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      toggleDropdown();
+    });
+
+    document.addEventListener("click", e => {
+      if (!moreDropdown.contains(e.target) && !moreDotsBtn.contains(e.target)) {
+        toggleDropdown(false);
+      }
+    });
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const nav = btn.getAttribute("data-nav");
+        if (!nav) return;
+        state.activeTab = nav;
+        saveState();
+        
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+      });
+    });
+
+    document.getElementById("todayJumpBtn").addEventListener("click", () => {
+      const now = new Date();
+      state.viewYear = now.getFullYear();
+      state.viewMonth = now.getMonth();
+      state.selectedDate = formatDateISO(now);
+      saveState();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    const eventModal = document.getElementById("eventModal");
+    function openEventModal(existing = null) {
+      toggleDropdown(false);
+      document.getElementById("eventEditId").value = existing ? existing.id : "";
+      document.getElementById("eventDateInput").value = existing ? existing.date : state.selectedDate;
+      document.getElementById("eventTimeInput").value = existing ? (existing.time || "") : "";
+      document.getElementById("eventTitleInput").value = existing ? existing.title : "";
+      document.getElementById("eventNoteInput").value = existing ? (existing.note || "") : "";
+      document.getElementById("eventModalHeading").textContent = existing ? t("editEvent") : t("newEvent");
+      document.getElementById("deleteEventBtn").classList.toggle("hidden", !existing);
+      eventModal.classList.add("open");
+    }
+
+    function closeEventModal() {
+      eventModal.classList.remove("open");
+    }
+
+    document.getElementById("addEventTopBtn").addEventListener("click", () => openEventModal(null));
+    document.getElementById("closeEventModalBtn").addEventListener("click", closeEventModal);
+    document.getElementById("cancelEventBtn").addEventListener("click", closeEventModal);
+
+    document.getElementById("eventForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const id = document.getElementById("eventEditId").value;
+      const date = document.getElementById("eventDateInput").value;
+      const time = document.getElementById("eventTimeInput").value;
+      const title = document.getElementById("eventTitleInput").value.trim();
+      const note = document.getElementById("eventNoteInput").value.trim();
+      if (!date || !title) return;
+
+      if (id) {
+        const idx = state.events.findIndex(item => item.id === id);
+        if (idx !== -1) state.events[idx] = { ...state.events[idx], date, time, title, note };
+      } else {
+        state.events.push({ id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, date, time, title, note });
+      }
+
+      state.selectedDate = date;
+      const d = parseDateISO(date);
+      state.viewYear = d.getFullYear();
+      state.viewMonth = d.getMonth();
+      saveState();
+      closeEventModal();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    document.getElementById("deleteEventBtn").addEventListener("click", () => {
+      const id = document.getElementById("eventEditId").value;
+      if (!id) return;
+      state.events = state.events.filter(item => item.id !== id);
+      saveState();
+      closeEventModal();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    const settingsModal = document.getElementById("settingsModal");
+
+    function syncSettingsInputs() {
+      document.getElementById("settingLang").value = state.settings.lang;
+      document.getElementById("settingTheme").value = state.settings.theme;
+      document.getElementById("settingDivider").value = state.settings.dividerStyle;
+      document.getElementById("settingDateMode").value = state.settings.dateMode;
+      document.getElementById("settingPrimaryCal").value = state.settings.primaryCalendar;
+      document.getElementById("settingWeekStart").value = state.settings.weekStart;
+      document.getElementById("settingShowEvents").checked = state.settings.showEvents;
+      document.getElementById("settingShowPrayers").checked = state.settings.showPrayers;
+      document.getElementById("settingPrayerMode").value = state.settings.prayerDisplayMode;
+      document.getElementById("settingCity").value = state.settings.city;
+      document.getElementById("settingPrayerOffset").value = state.settings.prayerOffsetMinutes;
+    }
+
+    function openSettingsModal() {
+      toggleDropdown(false);
+      syncSettingsInputs();
+      settingsModal.classList.add("open");
+    }
+
+    document.getElementById("openSettingsFromMenu").addEventListener("click", openSettingsModal);
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => settingsModal.classList.remove("open"));
+
+    document.getElementById("settingLang").addEventListener("change", e => {
+      state.settings.lang = e.target.value;
+      saveState();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    document.getElementById("settingTheme").addEventListener("change", e => {
+      state.settings.theme = e.target.value;
+      saveState();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    document.getElementById("settingDivider").addEventListener("change", e => {
+      state.settings.dividerStyle = e.target.value;
+      saveState();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    document.getElementById("settingDateMode").addEventListener("change", e => {
+      state.settings.dateMode = e.target.value;
+      saveState();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    document.getElementById("settingPrimaryCal").addEventListener("change", e => {
+      state.settings.primaryCalendar = e.target.value;
+      saveState();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    document.getElementById("settingWeekStart").addEventListener("change", e => {
+      state.settings.weekStart = e.target.value;
+      saveState();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    document.getElementById("settingShowEvents").addEventListener("change", e => {
+      state.settings.showEvents = e.target.checked;
+      saveState();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    document.getElementById("settingShowPrayers").addEventListener("change", e => {
+      state.settings.showPrayers = e.target.checked;
+      saveState();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    document.getElementById("settingPrayerMode").addEventListener("change", e => {
+      state.settings.prayerDisplayMode = e.target.value;
+      saveState();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    document.getElementById("settingCity").addEventListener("change", e => {
+      state.settings.city = e.target.value;
+      saveState();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    document.getElementById("settingPrayerOffset").addEventListener("change", e => {
+      const val = parseInt(e.target.value, 10);
+      state.settings.prayerOffsetMinutes = Number.isFinite(val) ? Math.max(-60, Math.min(60, val)) : 0;
+      saveState();
+      
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    });
+
+    function exportBackup() {
+      toggleDropdown(false);
+      const data = {
+        app: "taqwim",
+        version: 3,
+        exportedAt: new Date().toISOString(),
+        settings: state.settings,
+        events: state.events
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `taqwim-backup-${formatDateISO(new Date())}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      document.getElementById("backupStatusText").textContent = state.settings.lang === "ar"
+        ? "تم تصدير النسخة الاحتياطية."
+        : "Backup exported.";
+    }
+
+    const importFileInput = document.getElementById("importFileInput");
+    function triggerImport() {
+      toggleDropdown(false);
+      importFileInput.click();
+    }
+
+    document.getElementById("exportBackupBtn").addEventListener("click", exportBackup);
+    document.getElementById("exportBackupFromMenu").addEventListener("click", exportBackup);
+    document.getElementById("importBackupBtn").addEventListener("click", triggerImport);
+    document.getElementById("importBackupFromMenu").addEventListener("click", triggerImport);
+
+    importFileInput.addEventListener("change", async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (!Array.isArray(parsed.events)) throw new Error("Invalid format");
+        state.events = parsed.events;
+        if (parsed.settings && typeof parsed.settings === "object") {
+          state.settings = { ...state.settings, ...parsed.settings };
+        }
+        saveState();
+        syncSettingsInputs();
+        
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+        document.getElementById("backupStatusText").textContent = state.settings.lang === "ar"
+          ? `تم استيراد ${parsed.events.length} موعد.`
+          : `Imported ${parsed.events.length} events.`;
+      } catch {
+        document.getElementById("backupStatusText").textContent = state.settings.lang === "ar"
+          ? "ملف JSON غير صالح."
+          : "Invalid JSON backup file.";
+      } finally {
+        importFileInput.value = "";
+      }
+    });
+
+    
+    const copyWidgetBtn = document.getElementById("copyWidgetTextBtn");
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener("click", async () => {
+        const dTitle = document.getElementById("widgetDateTitle")?.textContent || "";
+        const hTitle = document.getElementById("widgetHijriTitle")?.textContent || "";
+        const pBadge = document.getElementById("widgetNextPrayerBadge")?.textContent || "";
+        const txt = `${dTitle} | ${hTitle} | ${pBadge}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyWidgetBtn.textContent = state.settings.lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+          setTimeout(() => {
+            copyWidgetBtn.textContent = state.settings.lang === "ar" ? "نسخ ملخص الويدجت" : "Copy Widget Summary";
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    renderAll();
+    setInterval(updatePrayerWidget, 1000);
+  </script>
+</body>
+</html>
