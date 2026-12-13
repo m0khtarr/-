@@ -33,7 +33,7 @@ jobs:
           npx cap init "تقويم" "com.taqwim.app" --web-dir=www
           npx cap add android
 
-      - name: Inject App Icon and Widgets
+      - name: Inject App Icon and Widgets (if present)
         run: |
           python3 - << 'WIDGET_PY'
           import pathlib, re
@@ -41,30 +41,15 @@ jobs:
           src_dir = pathlib.Path("android-widget")
           dst_main = pathlib.Path("android/app/src/main")
 
-          for drw in (src_dir / "res/drawable").glob("*.xml"):
-              out = dst_main / "res/drawable" / drw.name
-              out.parent.mkdir(parents=True, exist_ok=True)
-              out.write_text(drw.read_text(encoding="utf-8"), encoding="utf-8")
-
-          for mip in (src_dir / "res/mipmap-anydpi-v26").glob("*.xml"):
-              out = dst_main / "res/mipmap-anydpi-v26" / mip.name
-              out.parent.mkdir(parents=True, exist_ok=True)
-              out.write_text(mip.read_text(encoding="utf-8"), encoding="utf-8")
-
-          for lay in (src_dir / "res/layout").glob("*.xml"):
-              out = dst_main / "res/layout" / lay.name
-              out.parent.mkdir(parents=True, exist_ok=True)
-              out.write_text(lay.read_text(encoding="utf-8"), encoding="utf-8")
-
-          for x in (src_dir / "res/xml").glob("*.xml"):
-              out = dst_main / "res/xml" / x.name
-              out.parent.mkdir(parents=True, exist_ok=True)
-              out.write_text(x.read_text(encoding="utf-8"), encoding="utf-8")
-
-          for kt in (src_dir / "java/com/taqwim/app").glob("*.kt"):
-              out = dst_main / "java/com/taqwim/app" / kt.name
-              out.parent.mkdir(parents=True, exist_ok=True)
-              out.write_text(kt.read_text(encoding="utf-8"), encoding="utf-8")
+          if src_dir.exists():
+              for folder in ["res/drawable", "res/mipmap-anydpi-v26", "res/layout", "res/xml", "java/com/taqwim/app"]:
+                  sub = src_dir / folder
+                  if sub.exists():
+                      for f in sub.iterdir():
+                          if f.is_file():
+                              out = dst_main / folder / f.name
+                              out.parent.mkdir(parents=True, exist_ok=True)
+                              out.write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
 
           strings_path = dst_main / "res/values/strings.xml"
           if strings_path.exists():
@@ -74,7 +59,7 @@ jobs:
               strings_path.write_text(s_txt, encoding="utf-8")
 
           manifest_path = dst_main / "AndroidManifest.xml"
-          if manifest_path.exists():
+          if manifest_path.exists() and (src_dir / "java/com/taqwim/app/TaqwimWidgets.kt").exists():
               m_txt = manifest_path.read_text(encoding="utf-8")
               receivers = '''
         <receiver android:name=".MonthGregorian2x2WidgetProvider" android:exported="true">
@@ -99,7 +84,6 @@ jobs:
                   manifest_path.write_text(m_txt, encoding="utf-8")
           WIDGET_PY
 
-      # Build APK
       - name: Sync Capacitor & Assemble Debug APK
         run: |
           npx cap copy android
